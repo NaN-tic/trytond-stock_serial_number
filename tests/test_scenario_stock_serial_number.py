@@ -96,6 +96,32 @@ class Test(unittest.TestCase):
         lots = Lot.find([('product', '=', product.id)])
         self.assertEqual(len(lots), 10)
 
+        # Split a line without assigning lots
+        move = StockMove()
+        shipment_out.outgoing_moves.append(move)
+        move.product = product
+        move.unit = unit
+        move.quantity = 2
+        move.from_location = output_loc
+        move.to_location = customer_loc
+        move.unit_price = Decimal('1')
+        move.currency = company.currency
+        shipment_out.save()
+
+        shipment_out.reload()
+        move, = [
+            move for move in shipment_out.outgoing_moves
+            if move.quantity == 2]
+        split = Wizard('stock.move.split', models=[move])
+        split.form.count = None
+        split.execute('split')
+        shipment_out.reload()
+        moves_without_lot = [
+            move for move in shipment_out.outgoing_moves if not move.lot]
+        self.assertEqual(len(moves_without_lot), 2)
+        self.assertEqual(
+            [move.quantity for move in moves_without_lot], [1, 1])
+
         # We are not allowed to make a move of more than
         move = StockMove()
         move.product = product
